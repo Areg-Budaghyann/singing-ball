@@ -1,0 +1,8 @@
+{
+  "title": "Название песни",
+  "artist": "Исполнитель",
+  "plus": "plus.mp3",
+  "minus": "minus.mp3",
+  "lyrics": "lyrics.lrc",
+  "offset": 0
+}

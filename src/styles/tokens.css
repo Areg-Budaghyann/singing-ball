@@ -1,0 +1,84 @@
+/* ===== Токены темы: светлая «нотная бумага» и тёмная «ночная сцена» ===== */
+:root {
+  --bg: #e9eef2;
+  --surface: #f8fafb;
+  --surface-2: #dfe6ec;
+  --line: #c9d3dd;
+  --text: #18233a;
+  --muted: #5d6b82;
+  --accent: #2648d8;
+  --on-accent: #ffffff;
+  --ball: #f2a900;
+  --ball-hi: #fff1c2;
+  --ball-ink: #18233a;
+  --pipe: #1e2a45;
+  --pipe-edge: #33456e;
+  --hazard: #5b3fc4;
+  --stage-top: #f7f9fb;
+  --stage-bottom: #dde5ee;
+  --staff: rgba(30, 42, 69, 0.13);
+  --danger: #c8352a;
+  --ok: #13856b;
+  --lyric-dim: #a3afc2;
+  --scrim: rgba(233, 238, 242, 0.8);
+
+  --font-display: 'Unbounded', 'Arial Black', system-ui, sans-serif;
+  --font-body: 'Golos Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0f1626;
+    --surface: #172036;
+    --surface-2: #1f2a44;
+    --line: #2a3756;
+    --text: #edf1f8;
+    --muted: #93a0ba;
+    --accent: #8ea6ff;
+    --on-accent: #0f1830;
+    --ball: #ffb82e;
+    --ball-hi: #fff4d6;
+    --ball-ink: #0f1830;
+    --pipe: #2c3d63;
+    --pipe-edge: #4a6299;
+    --hazard: #8f6cff;
+    --stage-top: #18233d;
+    --stage-bottom: #0e1629;
+    --staff: rgba(220, 230, 255, 0.08);
+    --danger: #ff6b5e;
+    --ok: #4fd1a5;
+    --lyric-dim: #46546f;
+    --scrim: rgba(15, 22, 38, 0.8);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0f1626;
+  --surface: #172036;
+  --surface-2: #1f2a44;
+  --line: #2a3756;
+  --text: #edf1f8;
+  --muted: #93a0ba;
+  --accent: #8ea6ff;
+  --on-accent: #0f1830;
+  --ball: #ffb82e;
+  --ball-hi: #fff4d6;
+  --ball-ink: #0f1830;
+  --pipe: #2c3d63;
+  --pipe-edge: #4a6299;
+  --hazard: #8f6cff;
+  --stage-top: #18233d;
+  --stage-bottom: #0e1629;
+  --staff: rgba(220, 230, 255, 0.08);
+  --danger: #ff6b5e;
+  --ok: #4fd1a5;
+  --lyric-dim: #46546f;
+  --scrim: rgba(15, 22, 38, 0.8);
+  color-scheme: dark;
+}
