@@ -53,18 +53,23 @@ export function isLrc(text: string): boolean {
   return text.split(/\r?\n/).some(line => TIME_TAG.test(line));
 }
 
+/** Строка LRC → метки времени в её начале и текст без пословных меток. */
+export function readLrcLine(line: string): { stamps: number[]; text: string } {
+  let rest = line;
+  const stamps: number[] = [];
+  let m: RegExpMatchArray | null;
+  while ((m = rest.match(TIME_TAG))) {
+    stamps.push(Number(m[1]) * 60 + parseFloat(m[2]!.replace(':', '.')));
+    rest = rest.slice(m[0].length);
+  }
+  return { stamps, text: rest.replace(WORD_TAG, '').replace(/\s+/g, ' ').trim() };
+}
+
 export function parseLrc(text: string): LyricLine[] {
   const raw: { t0: number; text: string }[] = [];
   for (const line of text.split(/\r?\n/)) {
-    let rest = line;
-    const stamps: number[] = [];
-    let m: RegExpMatchArray | null;
-    while ((m = rest.match(TIME_TAG))) {
-      stamps.push(Number(m[1]) * 60 + parseFloat(m[2]!.replace(':', '.')));
-      rest = rest.slice(m[0].length);
-    }
-    if (!stamps.length) continue; // метаданные и мусор
-    const clean = rest.replace(WORD_TAG, '').replace(/\s+/g, ' ').trim();
+    const { stamps, text: clean } = readLrcLine(line);
+    // строки без меток — метаданные и мусор
     for (const t0 of stamps) raw.push({ t0, text: clean });
   }
   raw.sort((a, b) => a.t0 - b.t0);
@@ -72,7 +77,8 @@ export function parseLrc(text: string): LyricLine[] {
     const next = raw[i + 1];
     const t1 = next ? next.t0 : l.t0 + lineWeight(l.text) + 1;
     const len = Math.max(0, t1 - l.t0);
-    const sing = l.text ? Math.min(Math.max(0.5, len - 0.15), Math.max(1.5, lineWeight(l.text) * 1.4)) : 0;
+    // перед проигрышем строка поётся до самой его метки: так её конец задают в редакторе
+    const sing = !l.text ? 0 : next && !next.text ? len : Math.min(Math.max(0.5, len - 0.15), Math.max(1.5, lineWeight(l.text) * 1.4));
     return { t0: l.t0, t1, sing, text: l.text };
   });
 }
@@ -163,19 +169,6 @@ export function songEndTime(lines: readonly LyricLine[], duration: number): numb
   const last = sung[sung.length - 1] ?? lines[lines.length - 1];
   const byLyrics = last ? last.t0 + (last.sing || last.t1 - last.t0) + 2 : 0;
   return Math.max(byLyrics, duration);
-}
-
-/** Строки текста без меток времени и пустых строк — для разметки LRC. */
-export function plainLines(text: string): string[] {
-  return text
-    .split(/\r?\n/)
-    .map(line => {
-      let rest = line;
-      let m: RegExpMatchArray | null;
-      while ((m = rest.match(TIME_TAG))) rest = rest.slice(m[0].length);
-      return rest.replace(WORD_TAG, '').trim();
-    })
-    .filter(line => line && !/^\[[a-z]+:.*\]$/i.test(line));
 }
 
 /** 83.456 → '01:23.46' */

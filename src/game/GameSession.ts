@@ -8,7 +8,8 @@ import { TrackPlayer } from '@/audio/TrackPlayer';
 import { voiceMeter } from '@/audio/VoiceMeter';
 import type { Difficulty } from '@/config/game';
 import { clamp } from '@/lib/math';
-import { buildTimeline, firstSungTime, lineIndexAt, nextSungIndex, songEndTime } from '@/lyrics/parse';
+import { buildTimeline, songEndTime } from '@/lyrics/parse';
+import { lyricViewAt, prerollFor } from '@/lyrics/view';
 import { loadSong } from '@/songs/repository';
 import type { VocalGuide } from '@/store/appStore';
 import type { LoadedSong, SongSummary } from '@/types/song';
@@ -79,7 +80,6 @@ export class GameSession {
   private disposed = false;
   private trackStarted = false;
   private vocalHeld = false;
-  private firstLyricTime = 0;
   private hud: HudSnapshot = INITIAL_HUD;
   private notice = '';
   private noticeUntil = 0;
@@ -133,13 +133,15 @@ export class GameSession {
       this.player.onEnded = () => this.engine?.state === 'playing' && this.engine.finish(true);
 
       const lines = buildTimeline(song.lyrics, { duration, offset: song.summary.offset, tempo: this.opts.tempo });
-      this.firstLyricTime = firstSungTime(lines);
+      // минус начинается сразу, а отсчёт «3, 2, 1» идёт поверх вступления и заканчивается на первой строке;
+      // тишина перед минусом нужна, только если вступление короче отсчёта
       this.engine = new GameEngine({
         difficulty: this.opts.difficulty,
         practice: this.opts.practice,
         lines,
         endTime: songEndTime(lines, duration) || 30,
         seed: this.opts.seed,
+        preroll: prerollFor(lines),
       });
       voiceMeter.reset();
     } catch (e) {
@@ -251,43 +253,24 @@ export class GameSession {
     const e = this.engine;
     if (!e) return;
     const t = e.t;
-    const L = e.lines;
-    const i = lineIndexAt(L, t);
-    const line = i >= 0 ? L[i]! : null;
-    const singing = !!line && line.text !== '' && t < line.t0 + line.sing + 0.3;
-    const n = nextSungIndex(L, t);
-
-    let lyricKey: string;
-    let lyricText: string;
-    if (singing && line) {
-      lyricKey = `L${i}`;
-      lyricText = line.text;
-      const fill = clamp((t - line.t0) / Math.max(0.2, line.sing), 0, 1);
-      for (const fn of this.frameListeners) fn(fill);
-    } else {
-      const left = n >= 0 ? L[n]!.t0 - t : Infinity;
-      const sec = left > 0 && left <= 3.2 ? ` ${Math.ceil(left)}` : '';
-      const label = !L.length ? '♪' : t < this.firstLyricTime ? 'Приготовьтесь…' : n >= 0 ? '♪ ♪ ♪' : '♪';
-      lyricKey = `R${label}${sec}`;
-      lyricText = label + sec;
-    }
+    const view = lyricViewAt(e.lines, t);
+    if (view.singing) for (const fn of this.frameListeners) fn(view.fill);
 
     const phase: SessionPhase = this.paused ? 'paused' : e.state;
-    const countdown = e.state === 'countdown' ? String(Math.max(1, Math.ceil(-t))) : e.state === 'playing' && t < 0.8 ? 'Поехали!' : '';
     if (this.notice && performance.now() > this.noticeUntil) this.notice = '';
 
     this.setHud({
       phase,
-      countdown,
+      countdown: e.state === 'over' ? '' : view.countdown,
       score: e.score,
       combo: e.combo,
       lives: e.lives,
       maxLives: e.diff.lives,
       practice: e.practice,
-      lyricKey,
-      lyricText,
-      lyricSinging: singing,
-      nextText: n >= 0 ? L[n]!.text : '',
+      lyricKey: view.key,
+      lyricText: view.text,
+      lyricSinging: view.singing,
+      nextText: view.next,
       progress: Math.round(clamp(t / Math.max(1, e.endTime), 0, 1) * 200) / 200,
       vocalAvailable: this.player.canSwitchVocal && this.opts.vocalGuide === 'hold',
       vocalOn: this.player.canSwitchVocal && (this.opts.vocalGuide === 'always' || (this.opts.vocalGuide === 'hold' && this.vocalHeld)),

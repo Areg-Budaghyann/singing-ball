@@ -32,6 +32,8 @@ export interface EngineOptions {
   lines: LyricLine[];
   endTime: number;
   seed: number;
+  /** тишина до старта минуса, с (по умолчанию — весь отсчёт) */
+  preroll?: number;
 }
 
 export interface RunStats {
@@ -59,8 +61,8 @@ export class GameEngine {
   readonly seed: number;
 
   state: EngineState = 'countdown';
-  /** время песни, с (отрицательное во время отсчёта) */
-  t: number = -WORLD.countdown;
+  /** время песни, с (отрицательное, пока минус ещё не начался) */
+  t: number;
   /** игровые часы: идут только когда игра не на паузе; от них зависит движение фигур */
   clock = 0;
   /** пройденное расстояние = левый край экрана в мировых координатах */
@@ -94,6 +96,7 @@ export class GameEngine {
     this.lines = opts.lines;
     this.endTime = opts.endTime;
     this.seed = opts.seed;
+    this.t = -(opts.preroll ?? WORLD.countdown);
     this.lives = opts.difficulty.lives;
     this.gen = new ObstacleGenerator(opts.difficulty, opts.seed);
   }

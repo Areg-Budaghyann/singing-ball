@@ -8,7 +8,7 @@ import {
   nextSungIndex,
   parseLrc,
   parsePlain,
-  plainLines,
+  readLrcLine,
   songEndTime,
   toLrc,
 } from './parse';
@@ -38,6 +38,11 @@ describe('LRC', () => {
 
   it('sing не выходит за пределы строки', () => {
     for (const l of parseLrc(lrc)) expect(l.t0 + l.sing).toBeLessThanOrEqual(l.t1);
+  });
+
+  it('перед проигрышем строка поётся до его метки', () => {
+    const lines = parseLrc('[00:01.00]Ла\n[00:07.50]\n[00:12.00]Ла');
+    expect(lines[0]!.sing).toBeCloseTo(6.5, 5);
   });
 });
 
@@ -87,8 +92,9 @@ describe('поиск по времени', () => {
 
 
 describe('разметка LRC', () => {
-  it('plainLines убирает метки, метаданные и пустые строки', () => {
-    expect(plainLines('[ti:Песня]\n[00:01.00]Раз\n\nДва\n[00:05.00]')).toEqual(['Раз', 'Два']);
+  it('readLrcLine отделяет метки от текста', () => {
+    expect(readLrcLine('[00:01.00][01:02.50] Раз <00:01.20>два')).toEqual({ stamps: [1, 62.5], text: 'Раз два' });
+    expect(readLrcLine('[ti:Песня]')).toEqual({ stamps: [], text: '[ti:Песня]' });
   });
   it('formatLrcTime и toLrc', () => {
     expect(formatLrcTime(83.456)).toBe('01:23.46');

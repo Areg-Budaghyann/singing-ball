@@ -28,6 +28,13 @@ describe('GameEngine', () => {
     expect(e.lives).toBeLessThan(DIFFICULTIES.hard.lives);
   });
 
+  it('без тишины перед минусом игра начинается сразу', () => {
+    const e = new GameEngine({ difficulty: DIFFICULTIES.easy, practice: true, lines, endTime: 20, seed: 1, preroll: 0 });
+    e.update(1 / 60, 0, null);
+    expect(e.drainEvents()[0]?.type).toBe('start');
+    expect(e.state).toBe('playing');
+  });
+
   it('уровень голоса 0 — низ, 1 — верх', () => {
     expect(ballYForLevel(0)).toBeGreaterThan(ballYForLevel(1));
   });

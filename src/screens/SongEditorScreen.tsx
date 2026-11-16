@@ -1,19 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FileField } from '@/components/FileField';
-import { LrcSyncTool } from '@/components/LrcSyncTool';
+import { SyncEditor } from '@/components/SyncEditor';
 import { plural } from '@/lib/plural';
 import { buildTimeline, isLrc } from '@/lyrics/parse';
+import { normalizeLyrics } from '@/lyrics/sync';
 import { deleteUserSong, getUserSong, saveUserSong, USER_PREFIX } from '@/songs/userSongs';
 import { useAppStore } from '@/store/appStore';
 
-const LYRICS_PLACEHOLDER = `Каждая строка — отдельная строчка караоке.
-Пустая строка — пауза между куплетами.
+const LYRICS_PLACEHOLDER = `Вставьте слова песни: каждая строка — отдельная строчка караоке.
+Пустая строка — проигрыш между куплетами.
 
-Для точной синхронизации с минусом используйте LRC:
-[00:12.50] Первая строка
-[00:16.80] Вторая строка
-[00:21.00]
-[00:29.40] Строка после проигрыша`;
+Потом совместите строки с минусом на дорожке ниже.`;
 
 export function SongEditorScreen() {
   const editingId = useAppStore(s => s.editingSongId);
@@ -59,20 +56,22 @@ export function SongEditorScreen() {
     };
   }, [editingId]);
 
+  const plusBlob = plus instanceof File ? plus : plus === null ? undefined : saved.plus;
+  const minusBlob = minus instanceof File ? minus : minus === null ? undefined : saved.minus;
+  const hasAudio = !!(plusBlob ?? minusBlob);
+
   const analysis = useMemo(() => {
     if (!lyrics.trim()) return null;
-    const lines = buildTimeline(lyrics, { duration: 0, offset: 0, tempo: 1 });
+    const lines = buildTimeline(normalizeLyrics(lyrics), { duration: 0, offset: 0, tempo: 1 });
     const sung = lines.filter(l => l.text).length;
     const pauses = lines.length - sung;
     const lineWord = plural(sung, 'строка', 'строки', 'строк');
-    return isLrc(lyrics)
-      ? `Формат LRC: ${sung} ${lineWord}, ${pauses} ${plural(pauses, 'проигрыш', 'проигрыша', 'проигрышей')}. Строки совпадут с музыкой по меткам времени.`
-      : `Обычный текст: ${sung} ${lineWord}, ${pauses} ${plural(pauses, 'пауза', 'паузы', 'пауз')}. Строки растянутся по длине минуса.`;
-  }, [lyrics]);
-
-  const plusBlob = plus instanceof File ? plus : plus === null ? undefined : saved.plus;
-  const minusBlob = minus instanceof File ? minus : minus === null ? undefined : saved.minus;
-  const syncAudio = plusBlob ?? minusBlob ?? null;
+    if (isLrc(lyrics))
+      return `${sung} ${lineWord} с метками времени, ${pauses} ${plural(pauses, 'проигрыш', 'проигрыша', 'проигрышей')}. Время строк правится на дорожке ниже.`;
+    return `Обычный текст: ${sung} ${lineWord}, ${pauses} ${plural(pauses, 'пауза', 'паузы', 'пауз')}. ${
+      hasAudio ? 'Строки разложены по минусу примерно — совместите их на дорожке ниже.' : 'Без минуса строки пойдут в своём темпе.'
+    }`;
+  }, [lyrics, hasAudio]);
 
   const onSave = async () => {
     if (!title.trim()) return setError('Введите название песни.');
@@ -80,7 +79,7 @@ export function SongEditorScreen() {
     setBusy(true);
     setError('');
     try {
-      const rec = await saveUserSong({ id: editingId ?? undefined, title, artist, lyrics, offset, plus, minus });
+      const rec = await saveUserSong({ id: editingId ?? undefined, title, artist, lyrics: normalizeLyrics(lyrics), offset, plus, minus });
       await refreshSongs(USER_PREFIX + rec.id);
       go('menu');
     } catch (e) {
@@ -124,13 +123,8 @@ export function SongEditorScreen() {
                 <span>Исполнитель</span>
                 <input value={artist} onChange={e => setArtist(e.target.value)} maxLength={120} placeholder="Необязательно" />
               </label>
-              <FileField label="Плюс" hint="песня с голосом — звучит, пока держите кнопку" savedName={saved.plusName} value={plus} onChange={setPlus} />
               <FileField label="Минус" hint="музыка без голоса — под неё вы поёте" savedName={saved.minusName} value={minus} onChange={setMinus} />
-              <label className="field">
-                <span>Слова начинаются через, секунд</span>
-                <input type="number" min={0} step={0.5} value={offset} onChange={e => setOffset(Number(e.target.value) || 0)} />
-              </label>
-              <p className="hint">Нужно только для обычного текста. В LRC время берётся из меток.</p>
+              <FileField label="Плюс" hint="песня с голосом — звучит, пока держите кнопку" savedName={saved.plusName} value={plus} onChange={setPlus} />
             </section>
 
             <section className="panel">
@@ -139,9 +133,22 @@ export function SongEditorScreen() {
                 <textarea value={lyrics} onChange={e => setLyrics(e.target.value)} spellCheck={false} placeholder={LYRICS_PLACEHOLDER} />
               </label>
               <p className="hint" aria-live="polite">
-                {analysis ?? 'Вставьте текст. Формат определится сам.'}
+                {analysis ?? 'Вставьте слова. Если в них уже есть метки времени LRC, они подхватятся.'}
               </p>
-              <LrcSyncTool lyrics={lyrics} audio={syncAudio} audioLabel={plusBlob ? 'по плюсу' : 'по минусу'} onDone={setLyrics} />
+            </section>
+
+            <section className="panel sync-panel">
+              <h2>Синхронизация с минусом</h2>
+              {!hasAudio ? (
+                <p className="hint">
+                  Добавьте минус — здесь появится дорожка: сверху строки текста, снизу волна музыки. Совместите строки с
+                  музыкой, и отсчёт «3, 2, 1» в игре закончится ровно на первой строке.
+                </p>
+              ) : !lyrics.trim() ? (
+                <p className="hint">Вставьте слова песни — строки появятся на дорожке над волной минуса.</p>
+              ) : (
+                <SyncEditor lyrics={lyrics} offset={offset} minus={minusBlob ?? null} plus={plusBlob ?? null} onChange={setLyrics} />
+              )}
             </section>
           </div>
         )}

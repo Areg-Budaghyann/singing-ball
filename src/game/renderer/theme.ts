@@ -14,6 +14,9 @@ export interface Theme {
   danger: string;
   ok: string;
   muted: string;
+  text: string;
+  line: string;
+  surface2: string;
 }
 
 export function readTheme(): Theme {
@@ -34,6 +37,9 @@ export function readTheme(): Theme {
     danger: v('--danger', '#d33a2c'),
     ok: v('--ok', '#13856b'),
     muted: v('--muted', '#5d6b82'),
+    text: v('--text', '#18233a'),
+    line: v('--line', '#c9d3dd'),
+    surface2: v('--surface-2', '#dfe6ec'),
   };
 }
 
